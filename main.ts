@@ -1,7 +1,7 @@
 // Adulthood, Reviewed in One Sentence — make.fun bounty entry.
 // Writes one one-sentence product review of being an adult to /output/entry.txt.
 // Zero dependencies; deterministic output.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const ENTRY =
@@ -18,13 +18,20 @@ function main(): void {
   if (words > 25) {
     throw new Error(`entry must be at most 25 words, got ${words}`);
   }
+  if (ENTRY.trim().length === 0) {
+    throw new Error("entry must not be only whitespace");
+  }
   if (/[\r\n]/.test(ENTRY)) {
     throw new Error("entry must be a single line (no CR/LF)");
   }
 
   const outDir = process.env.OUTPUT_DIR ?? "/output";
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "entry.txt"), ENTRY, "utf8");
+  // Atomic write: a crash mid-write must never leave a partial entry.txt.
+  const outPath = join(outDir, "entry.txt");
+  const tmpPath = `${outPath}.tmp`;
+  writeFileSync(tmpPath, ENTRY, "utf8");
+  renameSync(tmpPath, outPath);
 }
 
 main();
